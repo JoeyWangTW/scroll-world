@@ -39,7 +39,7 @@ gen_still() { # name
 for n in $NAMES; do gen_still "$n" & done ; wait
 ```
 
-Codex variant (STILLS_SOURCE=codex, SKILL Step 1.6 — subscription-billed, zero
+Codex variant (STILLS_SOURCE=codex, SKILL Step 1.7 — subscription-billed, zero
 credits; ~1–3 min each, parallelize in small batches):
 
 ```bash
@@ -167,14 +167,14 @@ If phone scrubbing still stutters, tighten the GOP further (`-g 2`, or `-g 1` fo
 the mobile encode still pays off — the tighter GOP is what makes phone seeks cheap. All-mobile encodes stay 16:9 — the engine
 centre-crops them; see the portrait note in SKILL Step 8 / prompts.md.
 
-## 6b. Native 9:16 portrait chain — THE mobile version (Step 1.5 opt-in)
+## 6b. Native 9:16 portrait chain — THE mobile version (Step 1.6 opt-in)
 
 When the user opts into mobile, this is what they get: a **parallel 9:16 chain** rendered
 natively for phones and shipped as the mobile variants — never the §6 crops (those are the
 no-credits stopgap). Same seam laws as the main chain — the portrait chain frame-locks
 against its own rendered frames, never the landscape ones. Budget ~2N-1 video gens +
 re-rolls (interiors trip the NSFW filter in portrait too); state the credit cost at the
-Step 1.5 interview.
+Step 1.6 interview.
 
 1. **Portrait start canvases.** Don't hand the video model a 3:2 still and hope: composite
    each scene onto a 1080×1920 canvas in the page bg colour (island at ~94% width, visual
@@ -193,6 +193,66 @@ Step 1.5 interview.
 5. **Posters**: extract each 9:16 dive's first frame → webp → wire as the section's
    `stillMobile` so the poster matches the portrait video's frame 0 (no landscape→portrait
    flash when the clip paints). Engine support: `sections[k].stillMobile`.
+
+## 7. Vertical journey variant (SKILL add-on) — portrait 9:16, phone-first
+
+Same shape as §1–§5 with `AR=9:16`, bands instead of scenes, and prompt files named
+`leg_<name>.txt` (prompts.md vertical section). Stills: add `--aspect_ratio 9:16` to
+§1's gen_still (schema-check `gpt_image_2` first; if only 2:3 exists, centre-crop:
+`ffmpeg -i still.png -vf "crop=ih*9/16:ih" still916.png`) and webp with
+`-resize 1080 0`.
+
+**V-A — one continuous vertical take (sequential by design; each leg needs the
+previous leg's real last frame):**
+
+```bash
+AR=9:16
+set -- $NAMES
+prevframe=""
+for n in "$@"; do
+  if [ -z "$prevframe" ]; then start="$WORK/still_$n.png"; else start="$prevframe"; fi
+  higgsfield generate create "$VMODEL" --prompt "$(cat "$WORK/leg_$n.txt")" \
+    --start-image "$start" $VOPTS --aspect_ratio "$AR" --duration "$DIVE_DUR" \
+    --wait --wait-timeout 20m --json > "$WORK/leg_$n.json" 2> "$WORK/leg_$n.err"
+  url=$(jq -r '.[0].result_url // empty' "$WORK/leg_$n.json")
+  [ -n "$url" ] && curl -fsSL "$url" -o "$WORK/leg_$n.mp4" || { echo "leg $n FAIL"; break; }
+  ffmpeg -v error -y -sseof -0.15 -i "$WORK/leg_$n.mp4" -frames:v 1 -q:v 2 "$WORK/lastf_$n.png"
+  prevframe="$WORK/lastf_$n.png"
+done
+```
+
+Eyeball every `lastf_*.png` before letting the next leg render — it must read as a calm
+steady rise/sink frame (SKILL: the settle check); a bad handoff poisons the rest of the
+chain. To resume after a transient failure or a re-roll, set
+`prevframe="$WORK/lastf_<previous>.png"` and rerun the loop body for the remaining
+bands — nothing upstream re-renders.
+
+**V-B — parallel band legs + transits:** reuse §2's `gen_dive` with
+`--aspect_ratio 9:16` (prompt files `leg_<name>.txt`), then §3's frame extraction and
+§4's `gen_conn` verbatim. The transit prompts keep the same direction as the legs
+(prompts.md), so every seam stays monotone — V-B parallelizes without horizontal B's
+rewind stutter.
+
+**Encode — the master IS the phone file** (portrait native, tight GOP; desktop shows a
+~600 px column so 1080-wide is plenty). No separate mobile pass:
+
+```bash
+encv() { ffmpeg -v error -y -i "$1" -an -vf "unsharp=5:5:0.8:5:5:0.0" \
+  -c:v libx264 -preset slow -crf 20 -pix_fmt yuv420p \
+  -g 4 -keyint_min 4 -sc_threshold 0 -movflags +faststart "$2"; echo "encv $2 $(du -h "$2"|cut -f1)"; }
+
+for n in $NAMES; do encv "$WORK/leg_$n.mp4" "$ASSETS/vid/$n.mp4"; done
+# V-B transits: i=0; for f in "$WORK"/conn_*.mp4; do i=$((i+1)); encv "$f" "$ASSETS/vid/tr$i.mp4"; done
+
+# Optional extra low-end/cellular tier (wire as clipMobile/connectorsMobile):
+encvm() { ffmpeg -v error -y -i "$1" -an -vf "scale=720:-2,unsharp=5:5:0.6:5:5:0.0" \
+  -c:v libx264 -preset slow -crf 23 -pix_fmt yuv420p \
+  -g 4 -keyint_min 4 -sc_threshold 0 -movflags +faststart "$2"; echo "encvm $2 $(du -h "$2"|cut -f1)"; }
+```
+
+Config: `vertical: true`, per-band `altitude` + `gauge: { unit: … }`, and
+`connectors: []` for V-A (or the transit list for V-B) — see SKILL add-on §Engine
+wiring.
 
 ## Notes
 

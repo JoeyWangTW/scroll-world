@@ -12,16 +12,19 @@ Collect and write down:
 - `PALETTE` — 4–6 named hexes, e.g. `taro #9B7EBD, cream #F5EDE0, caramel #C88A5A, matcha #8FB98A, plum #3A2E48`. Pick ONE as the scene **background** colour (usually the lightest) and one as the primary **accent**.
 - `TONE` — a word or two (cozy/premium, playful, industrial…).
 - `STYLE` — the art direction (default below).
+- `FORMAT` — landscape / vertical / both. **Always asked** (SKILL Step 1.4). Vertical = the phone-first 9:16 journey add-on; it swaps `SECTIONS` for `BANDS` (below) and skips `MOBILE`.
 - `SECTIONS[]` — ordered list; for each: `id`, `label`, `subject` (what's in the diorama), `eyebrow`, `title`, `body` (≤ 1 sentence), `tags[]` (0–3). Last section = hero product + CTA.
-- `MOBILE` — yes/no. **Always asked** (SKILL Step 1.5), presented to the user
-  with the ~2× credit cost stated.
+- `MOBILE` — yes/no. **Always asked for landscape builds** (SKILL Step 1.6), with the
+  ~2× credit cost stated; moot for vertical-only builds (they're phone-first by design).
+  Yes = the **native 9:16 portrait chain** (pipeline §6b): portrait renders of every
+  dive/connector + `clipMobile`/`connectorsMobile`/`stillMobile` wiring + the full
+  mobile QA. The §6 crop encodes are a no-credits stopgap only.
 - `VIDEO_TIER` — draft (`seedance_2_0_mini`) | standard (`seedance_2_0`, default) |
-  alternate (`kling3_0`). Chosen by cost at SKILL Step 1.6, with the calibrated
+  alternate (`kling3_0`). Chosen by cost at SKILL Step 1.7, with the calibrated
   total estimate stated before anything renders.
 - `STILLS_SOURCE` — higgsfield (`gpt_image_2`, spends credits) | codex
-  (`image_gen`, subscription-billed; only offer when the Codex CLI is present). Yes = the **native 9:16 portrait chain** (pipeline §6b):
-  portrait renders of every dive/connector + `clipMobile`/`connectorsMobile`/`stillMobile`
-  wiring + the full mobile QA. The §6 crop encodes are a no-credits stopgap only.
+  (`image_gen`, subscription-billed; only offer when the Codex CLI is present).
+- Vertical builds additionally: `AXIS` — ascent or descent + endpoints in plain words ("launch pad to low orbit", "surface swell to abyssal trench"); `BANDS[]` — ordered altitude bands (4–6) replacing `SECTIONS`; each carries the same fields **plus** `altitude` (a number, one unit journey-wide, monotone) and `ambient` (this band's light/colour, e.g. "deep twilight-zone blue, faint god rays from above"). Last band = payoff + CTA.
 
 ## Style preamble (default: clay diorama)
 
@@ -147,3 +150,95 @@ seedance: `--mode std --resolution 1080p --aspect_ratio 16:9 --duration 5`; klin
   the payoff + it carries the CTA.
 - `body` — one sentence, plain-spoken, from the visitor's side.
 - `tags` — 0–3 short proof chips (e.g. "Fresh-cooked", "30-min delivery").
+
+---
+
+# Vertical journey mode (add-on) — prompt variants
+
+Everything above, rotated 90°: one monotone ascent or descent in portrait 9:16 (SKILL
+add-on section). The preamble discipline is identical; the extra cohesion tool is the
+**planned gradient** — write each band's `ambient` colour/light into its prompts so the
+bands read as slices of one continuous column of world (pale dawn blue at the pad →
+indigo → star-black at orbit; sunlit teal → deep navy → abyssal black).
+
+## Band still prompt (9:16)
+
+```
+[STYLE PREAMBLE]
+A tall vertical composition looking [up the rocket / along the reef wall / down the
+shaft] at [BAND.subject]. Ambient light and colour of this altitude: [BAND.ambient].
+Focal subject in the middle of the frame with generous headroom above and below,
+nothing important near the top or bottom edges.
+```
+
+- `--aspect_ratio 9:16` (verify in `higgsfield model get gpt_image_2`; if the schema
+  only offers 2:3 portrait, generate 2:3 and centre-crop —
+  `ffmpeg -i in.png -vf "crop=ih*9/16:ih" out.png`).
+- Keep the focal subject in the **middle ~half of the frame**: the page's topbar covers
+  the top ~15%, the copy scrim the bottom ~35%, and ultra-tall phones shave the
+  left/right edges of a 9:16 frame.
+- Full-bleed art direction usually beats floating dioramas here — the medium (sky,
+  water, rock) IS the background. Skip the knockout.
+
+## Vertical leg prompt — V-A continuous take
+
+`--start-image` = previous leg's ACTUAL last frame (leg 0: band 0's still). **No
+`--end-image`.** Same motion-handoff contract as architecture A with "forward" swapped
+for the journey's one direction — keep the bolded clauses verbatim:
+
+```
+Single continuous cinematic camera move, no cuts. **Continue the same slow, steady
+[ascent|descent].** [MID-LEG MOVE — optional, library below.] The camera [rises|sinks]
+through [BAND i] past [FOCAL POINT]. **In the final second, settle back into a slow,
+steady [rise|sink] toward [what's above/below — the next band].** [STYLE tail +
+PALETTE + BAND.ambient]. Smooth, graceful, slow motion, subtle parallax. No text, no
+captions.
+```
+
+After each leg renders, **check its last frame** before generating the next — it must
+read as a frame from a calm steady rise/sink (no sideways blur, no half-finished move).
+A bad handoff frame poisons every leg after it.
+
+### Vertical mid-leg move library (pick by concept; omit for a plain glide)
+
+Reversals stay safe *inside* a leg (one continuous render); a seam may never reverse
+the vertical direction.
+
+- **Corkscrew climb** (rocket, tower, beanstalk): "slowly corkscrewing around [the
+  subject] as it climbs, keeping it centered"
+- **Layer punch-through** (clouds, canopy, thermocline, sediment): "pushing
+  [up|down] through [the layer], wisps and particles streaming past the lens,
+  breaking through into [what's beyond]"
+- **Wall crawl** (reef wall, cliff face, facade, mineshaft): "drifting close along
+  [the wall], details sliding past in strong parallax"
+- **Hold-and-reveal** (whale pass, stage separation, station flyby): "easing almost
+  to a hover as [the event] passes, then resuming the [climb|descent]"
+- **Look-back beat** (scale moments): "tilting briefly to look [back down|up] at
+  [what's receding], then levelling out and continuing"
+
+## Vertical transit prompt — V-B connectors
+
+`--start-image` = leg_i LAST frame, `--end-image` = leg_{i+1} FIRST frame — extracted
+from the RENDERED videos, never the stills (Step 5 discipline). The transit keeps the
+SAME direction as the legs, just faster — this is why V-B has none of horizontal B's
+rewind stutter:
+
+```
+Single continuous camera move, no cuts. The camera keeps [rising|sinking] out of
+[BAND i], accelerating [upward|downward] through [the medium between — thinning air /
+darkening water / passing floors], then eases off as [BAND i+1] resolves around it.
+Ambient light shifts from [BAND i ambient] to [BAND i+1 ambient]. [STYLE tail +
+PALETTE]. Smooth graceful motion. No text, no captions.
+```
+
+Params by chain model: seedance — `--mode std --resolution 1080p --aspect_ratio 9:16`,
+legs `--duration 8`, transits `5`; kling3_0 — `--mode std --sound off
+--aspect_ratio 9:16`, legs `10`, transits `5`. Confirm 9:16 with
+`higgsfield model get <model>` before batching.
+
+## Copy notes for portrait
+
+Same fields, tighter budget — the frame is half a desktop hero's width and the copy
+shares it with the scene: `title` 2–4 words, `body` ≤ 12 words, ≤ 2 tags. Every band
+needs its `altitude` number (one unit journey-wide) — that's what the gauge HUD counts
+through, and it doubles as the eyebrow's best friend ("KÁRMÁN LINE, 100 KM").

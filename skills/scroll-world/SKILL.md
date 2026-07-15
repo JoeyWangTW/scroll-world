@@ -8,8 +8,12 @@ description: >
   or any art direction you pick). The skill interviews the user for the topic, the
   story beats/sections, and brand kit, then generates cohesive scenes + seamless camera
   clips with Higgsfield and wires a portable, framework-agnostic scroll-scrub engine.
-  Use when the user wants a "3D world" / "browse-through-the-industry" hero, a scroll
-  cinematic, a diorama landing, or to turn a business into a scrollable world.
+  Includes a phone-first VERTICAL JOURNEY add-on: a portrait 9:16 build where the camera
+  travels up or down one axis instead of in and out of scenes — launch pad to orbit,
+  ocean surface to the deep — made for mobile vertical video, with a live altitude/depth
+  gauge. Use when the user wants a "3D world" / "browse-through-the-industry" hero, a
+  scroll cinematic, a diorama landing, to turn a business into a scrollable world, or a
+  mobile-first vertical scroll story / 9:16 vertical-video hero.
 allowed-tools: Bash, Read, Write, Edit, AskUserQuestion, Skill
 ---
 
@@ -24,6 +28,11 @@ pages — the camera genuinely moves, scroll only drives time.
 **What you generate:** N scene stills → N "dive-in" camera clips → N-1 "connector" clips
 that join consecutive scenes seamlessly → a portable scrub engine that plays the whole
 chain as one flight.
+
+**Add-on:** the same pipeline has a phone-first **vertical journey mode** — instead of
+going in and out of scenes, the camera travels **up or down one axis** (launch pad →
+orbit, surface → abyssal trench) in portrait 9:16, designed for mobile vertical video.
+See [Vertical journey mode](#vertical-journey-mode-phone-first-916-add-on).
 
 **The one rule that makes or breaks it:** seams must be *frame-identical*. Read
 [The seamless chain](#step-5--the-seamless-chain-the-critical-part) before generating any
@@ -52,7 +61,7 @@ not the framework.
    `codex login status` reports a ChatGPT login, the scene stills can be generated
    through Codex's built-in `image_gen` (the same gpt-image-2 model) billed to the
    user's ChatGPT subscription instead of Higgsfield credits — offer it at
-   Step 1.6, command in Step 2. Absence just removes the option.
+   Step 1.7, command in Step 2. Absence just removes the option.
 5. Caveats: macOS ships **bash 3.2** (no `declare -A`); don't use associative arrays in
    scripts. Higgsfield generations take **3–8 min each** — always run them detached
    (background) and poll, never a foreground blocking call. Reference-by-job-UUID is
@@ -88,13 +97,32 @@ default. Cover:
    tilt-shift miniature, warm light." Offer alternatives (flat papercraft, glossy toy,
    claymation, neon night). Whatever is chosen becomes the shared **style preamble**
    reused verbatim in every scene prompt (this is what makes the world cohesive).
-4. **The journey (sections)** — the ordered scenes the camera flies through. Propose a
+4. **Format — ALWAYS ask; it decides the journey's shape.** Structured choice
+   (`AskUserQuestion` in Claude Code; a plain question elsewhere): *"Where will people
+   mostly see this?"* Options:
+   - **"Desktop landscape (classic)"** — the in-and-out fly-through this document
+     describes, 16:9.
+   - **"Phone vertical (9:16)"** — the
+     [vertical journey add-on](#vertical-journey-mode-phone-first-916-add-on): the
+     camera travels up or down one axis (launch → orbit, surface → deep sea), portrait,
+     designed for mobile vertical video.
+   - **"Both"** — two separate asset chains (16:9 and 9:16), roughly **double the
+     generation credits** — say that plainly inside the option, before they pick.
+   If the subject has a natural up/down axis (aerospace, diving, towers, mining,
+   weather), recommend the vertical option in the question.
+5. **The journey (sections)** — the ordered scenes the camera flies through. Propose a
    set derived from the subject's own value chain and let the user edit. 5–7 works well.
    Boba example: farms → pearl kitchen → flagship shop → delivery → community plaza →
    the hero product. Each section needs: a short subject description (what's IN the
    diorama), an eyebrow, a headline, one line of body, and 0–3 tag pills. The last
    section is usually the hero product + the CTA.
-5. **Mobile version — ALWAYS ask this; never silently generate both.** Ask as a
+   **Vertical builds:** sections are **altitude/depth bands** along one axis instead of
+   places — pick ascent or descent, 4–6 bands, and give each a real altitude number (it
+   drives the live gauge HUD). Shape and examples in the add-on section.
+6. **Mobile version of a landscape build — ALWAYS ask this; never silently generate
+   both.** Skip this question entirely for a vertical-only build: the vertical journey
+   is phone-first by design — its one portrait chain IS the phone version (see the
+   add-on). Ask as a
    two-option choice (`AskUserQuestion` in Claude Code; a plain question elsewhere):
    *"Want a mobile-optimized version too? The mobile version is a second camera chain
    rendered natively in **9:16 portrait** — composed for phones, not a crop of the
@@ -116,10 +144,12 @@ default. Cover:
      a "mobile version," it's just the page not breaking when a phone visits — so a
      desktop-only build still degrades gracefully.
 
-6. **Budget — engines shown by cost, decided before anything renders.** Present the
+7. **Budget — engines shown by cost, decided before anything renders.** Present the
    render tiers (`AskUserQuestion`), then compute and state the estimated total for
    the user's N scenes — `N stills + (2N−1) videos [videos ×2 if mobile] + ~15%
-   re-roll headroom` — and get a go before generating.
+   re-roll headroom` — and get a go before generating. Vertical journey builds count
+   differently: `N stills + N videos` for V-A (a continuous take has no connectors) or
+   `N + (2N−1)` for V-B; "Both" formats (Step 1.4) sum the two chains' totals.
    - **Video tier** (roster only — every option frame-locks seams, Step 4):
 
      | Tier | Model | Rough cost |
@@ -165,6 +195,8 @@ model **`gpt_image_2`** (crisp, great at isometric illustration; returns a solid
 background which is perfect for floating diorama "islands"). Use `nano_banana_2` only if
 the brief is character/cartoon-heavy (note: `nano_banana_2` is a CLI alias — it resolves
 to `nano_banana_pro`; it won't appear under that name in `higgsfield model list`).
+(Vertical journey builds generate **9:16 portrait** stills instead — composition rules
+in the add-on section and prompts.md.)
 
 Prompt shape (full templates in `references/prompts.md`):
 
@@ -177,7 +209,7 @@ Subject: <what is in THIS diorama>.
 - Run all N concurrently, detached. Command per scene:
   `higgsfield generate create gpt_image_2 --prompt "$(cat scene_i.txt)" --aspect_ratio 3:2 --resolution 2k --quality high --wait --wait-timeout 15m --json > scene_i.json 2>scene_i.err`
 - Result URL is `.[]0.result_url` in the `--wait --json` output. `curl` it down.
-- **Codex stills variant** (if chosen at Step 1.6 — subscription-billed, zero
+- **Codex stills variant** (if chosen at Step 1.7 — subscription-billed, zero
   credits): same prompt files, same byte-identical preamble, generated by Codex's
   built-in `image_gen`:
 
@@ -216,7 +248,9 @@ These stills double as **video posters and lazy-load fallbacks**, so keep them.
 ## Step 4 — Camera architecture (pick one — this makes or breaks the feel)
 
 How the camera moves *between* scenes is the single biggest quality lever. Two shapes;
-pick by aesthetic.
+pick by aesthetic. (**Vertical journey builds** replace in/out with a monotone up/down
+take — architectures V-A/V-B in the add-on section; everything below about seams,
+frame-locking, and the model roster still governs them.)
 
 ### Video model — pick ONE for the whole chain
 
@@ -420,8 +454,9 @@ ffmpeg -i src.mp4 -an -vf "unsharp=5:5:0.8:5:5:0.0" \
 
 Encode all 2N-1 clips (dives + connectors) with the same settings for uniform quality.
 
-**Mobile encodes (only if the user opted in at Step 1.5).** The mobile version is
-the **native 9:16 portrait chain** (pipeline.md §6b): portrait renders of every dive and
+**Mobile encodes (only if the user opted in at Step 1.6; vertical journey builds skip
+this — their one portrait chain is already phone-tuned, see the add-on).** The mobile
+version is the **native 9:16 portrait chain** (pipeline.md §6b): portrait renders of every dive and
 connector, encoded **720 wide (`scale=720:-2`), `-g 4`** (more keyframes = cheaper seeks —
 phone decoders' seek cost scales with GOP length), crf 23 — wired as `clipMobile` /
 `connectorsMobile`, with each portrait dive's first frame extracted as the section's
@@ -478,7 +513,12 @@ and **primes each video on first touch** (fixes iOS's blank-until-played video),
 drifting particles, ignores URL-bar-only resizes (no scroll jump), and uses safe-area
 insets so copy clears the notch/home indicator. All of this hardening is on by default —
 no config needed. The `clipMobile`/`connectorsMobile` encodes are the opt-in part
-(Step 1.5): only wire them when the user asked for the mobile version.
+(Step 1.6): only wire them when the user asked for the mobile version.
+
+**Vertical journey builds** add `vertical: true`, per-section `altitude` values, and an
+optional `gauge` HUD to this same config — phones keep the full-bleed layout (now filled
+natively by the portrait clips) and desktop letterboxes the whole experience into a
+centered 9:16 column automatically. Wiring in the add-on section.
 
 For non-JS backends (Python/Rails/etc.): serve the assets and drop the engine `<script>`
 into the rendered HTML; nothing about it is framework-specific.
@@ -496,7 +536,7 @@ is the thing most likely to be wrong:
   the crossfade band is too short.
 - Check the console for errors, confirm `video.seekable.end(0) > 0` (blob working), and
   that `currentTime` tracks scroll across each clip's band.
-- **Mobile — full checklist only if the user opted into the mobile version (Step 1.5).**
+- **Mobile — full checklist only if the user opted into the mobile version (Step 1.6).**
   For a desktop-only build, just sanity-check a phone viewport once: page loads, still
   posters show, nothing overlaps — the engine's hardening covers graceful degradation.
   For the mobile build (do this on a real phone or an emulated one, portrait + landscape):
@@ -516,8 +556,130 @@ is the thing most likely to be wrong:
     crops a 16:9 clip to its centre — confirm the focal subject still reads, and remind
     the user this is the stopgap, not the mobile version.
 - Check reduced-motion (should fall back to the stills, no video, no particles).
+- **Vertical journey builds:** the full phone checklist above is mandatory — phones are
+  the primary target, not an opt-in — plus the vertical-specific checks in the add-on
+  section (seam *direction*, gauge sweep, the desktop column).
 
 ---
+
+## Vertical journey mode (phone-first 9:16 add-on)
+
+An opt-in variant of the whole pipeline for **mobile vertical video** (chosen at Step
+1.4). The classic build flies in and out of scenes across a world; the vertical build
+travels **up or down one axis** — same scrub tech, same seam physics, same engine,
+rotated 90°. On a phone the mapping is native (finger scroll ↔ altitude); on desktop
+the engine presents the portrait chain as a centered, rounded 9:16 column with the
+atmosphere filling the sides, so the desktop view doubles as a live phone preview.
+Don't confuse it with the landscape build's mobile version (Step 1.6 / pipeline §6b):
+that re-renders the same in-and-out journey in portrait; this changes the journey
+itself. Everything not mentioned here (bootstrap, brand kit, still review, seam
+handoff, encoding discipline, blob scrubbing, budget calibration) is unchanged from
+the main steps.
+
+**When to pick it:** the audience is mostly on phones (social campaigns, link-in-bio,
+product drops), or the subject has a natural vertical axis. Ascents: launch pad →
+booster separation → stratosphere → orbit; trailhead → treeline → summit; lobby →
+penthouse; seed → canopy. Descents: surface swell → sunlit reef → twilight zone →
+abyssal trench; street → metro → utility tunnels → bedrock; topsoil → roots → aquifer.
+
+### Journey design — altitude bands, not places
+
+- Pick **one direction for the whole journey** (ascent or descent) and never reverse
+  it. Scroll-down always advances the journey. Descents feel extra natural on a phone
+  (scroll down = go down), but ascents read fine too — scroll is progress, not compass.
+- 4–6 **bands**, each one section: id, label, what LIVES at this altitude, the usual
+  copy fields, and a real **`altitude` number** (one unit journey-wide, monotone — `0,
+  12, 80, 400` km). The engine's gauge HUD counts through these live as you scroll;
+  it's the thematic instrument that sells the ride (altimeter spinning up, depth gauge
+  sinking). The last band is the payoff + CTA, same as ever.
+- The medium is continuous (sky, water, rock), so cohesion needs one more tool beyond
+  the identical style preamble: **plan the palette as a gradient across bands** (pale
+  dawn blue → indigo → star-black; sunlit teal → deep navy → abyssal black with
+  bioluminescent accents) and write each band's ambient colour/light into its prompts.
+  Dark endpoints usually want a dark page theme (`--sw-bg`/`--sw-ink` — see Gotchas).
+
+### Generation deltas
+
+- **Stills:** `--aspect_ratio 9:16`, portrait. Verify the ratio is in the schema first
+  (`higgsfield model get gpt_image_2`); if only 2:3 portrait exists, generate 2:3 and
+  centre-crop to 9:16 (`ffmpeg -i in.png -vf "crop=ih*9/16:ih" out.png`). Compose for
+  a phone: focal subject in the **middle ~half** of the frame — the top ~15% sits
+  under the topbar, the bottom ~35% under the copy scrim, and ultra-tall screens shave
+  the left/right edges. Full-bleed art direction usually beats floating dioramas here
+  (the medium IS the background); skip the knockout (Step 3).
+- **Video:** same roster and rules as Step 4 (`seedance_2_0` default, one model for
+  the whole chain), with `--aspect_ratio 9:16` — confirm portrait support in
+  `higgsfield model get <model>` before batching.
+- **Camera — two architectures, both seam-safe because motion is monotone:**
+  - **V-A — one continuous vertical take (recommended).** Architecture A rotated:
+    sequential legs, each `--start-image` = the previous leg's ACTUAL last frame, no
+    `--end-image`. The motion-handoff contract becomes vertical: every leg **ends
+    settled into a slow, steady rise/sink** and **begins by continuing it** (clauses
+    verbatim in prompts.md). Mid-leg the camera is free — vertical grammar library in
+    prompts.md (corkscrew climb, layer punch-through, wall-crawl, hold-and-reveal).
+    Same costs as A: strictly sequential, eyeball every leg's last frame before
+    chaining the next.
+  - **V-B — band legs + transit connectors.** Generate every band's leg in parallel
+    from its own still, then transits between them (start/end = the neighbours'
+    actual rendered frames, roster model with `--end-image`, Step 5 discipline).
+    Unlike horizontal B there is **no velocity reversal** — a transit keeps moving
+    the same direction as the legs, just faster — so V-B has none of B's rewind
+    stutter and parallelizes the renders. Pick V-A when the journey should breathe
+    as one take; V-B when wall-clock render time matters.
+- **Encodes:** portrait native (1080×1920 from seedance std — never upscale), and
+  because phones are the primary decoder, **the master gets the phone GOP: `-g 4`,
+  crf 20** (`encv()` in pipeline.md §7). Desktop plays the same file — the column is
+  ~600 px wide, 1080 is plenty. Wire `clipMobile` only if you additionally want a
+  low-end/cellular tier (720×1280, crf 23 — `encvm()`). Step 1.6's mobile question
+  doesn't apply here — a vertical build's one portrait chain IS the phone version.
+
+### Engine wiring
+
+```js
+mountScrollWorld(document.getElementById('world'), {
+  brand: { name: 'Kármán & Co.' },
+  vertical: true,               // phones: full-bleed portrait; desktop: centered 9:16 column
+  gauge: { unit: 'km' },        // altitude/depth HUD — needs ≥2 numeric altitudes below;
+                                //   gauge.format(v) overrides the text (e.g. depths as −1,050)
+  hint: 'scroll to lift off',   // or 'scroll to dive'
+  diveScroll: 1.5,
+  sections: [                   // one per band, bottom-to-top (ascent) or top-to-bottom (descent)
+    { id: 'pad',   label: 'Launch pad', altitude: 0,   still: 'assets/pad.webp',
+      clip: 'assets/vid/pad.mp4', accent: '#D97742', eyebrow: 'T-minus zero',
+      title: 'Ignition.', body: '…', tags: ['LOX', 'RP-1'] },
+    { id: 'sep',   label: 'Separation', altitude: 68,  /* … */ },
+    { id: 'orbit', label: 'Orbit',      altitude: 400, /* …, */ cta: { /* … */ } },
+  ],
+  connectors: [],               // V-A: none — the legs ARE the journey (crossfade ~0.08)
+  // V-B instead: connectors: ['assets/vid/tr1.mp4', …],   // transit clips, length N-1
+});
+```
+
+Config keys keep their classic names (`clip`, `diveScroll`) — a "dive" is just a leg
+here. Shipping **Both** formats (Step 1.4)? Generate the two chains and pick a config
+once at load — no live switching needed:
+
+```js
+const phone = matchMedia('(hover: none) and (pointer: coarse)').matches
+           || matchMedia('(max-width: 860px)').matches;
+mountScrollWorld(el, phone ? verticalConfig : landscapeConfig);
+```
+
+### QA deltas (phone-first is mandatory here)
+
+- Run the **full mobile checklist from Step 8** — on this build the phone IS the
+  target. Test real iOS Safari if at all possible, plus the 4–6× CPU-throttle
+  emulation and the fast-flick seek test.
+- Seams: same frame-continuity screenshots, plus **direction**: scrub slowly through
+  each seam — the world must keep moving the same way across it. A seam that eases to
+  a stop and then *bounces* means a leg's settle clause got lost; re-roll that leg.
+- Gauge: the readout sweeps smoothly and monotonically across the whole journey. A
+  jump means a section is missing its `altitude`; non-monotone values read as the
+  gauge "running backwards".
+- Desktop: the column is centered and rounded with the atmosphere filling the sides;
+  copy and scrim sit *inside* the column; the hint is text-only (no mouse-wheel icon).
+- Portrait crop: ultra-tall phones (~19.5:9) shave the left/right edges of a 9:16
+  frame — confirm focal subjects survive on one tall device.
 
 ## Gotchas (hard-won)
 
@@ -573,7 +735,22 @@ is the thing most likely to be wrong:
   is why the mobile version is the native 9:16 chain (§6b), never the crop. If you're seeing
   this on a mobile build, either the crop fallback shipped (call it out to the user) or the
   9:16 encodes aren't actually being served (check `videoWidth < videoHeight`). Keeping each
-  scene's focal subject centred (prompts.md) still matters for the desktop film itself.
+  scene's focal subject centred (prompts.md) still matters for the desktop film itself. And
+  when the whole brief is phone-first, consider the vertical journey add-on — there the
+  portrait chain isn't a second rendering of a landscape journey, it IS the journey.
+- **Vertical seam bounces / hiccups** → a leg ended without its settle clause (the last
+  second isn't a steady rise/sink) or a transit briefly reversed direction. The vertical
+  contract is the same seam physics as Step 4: position from the frame handoff, velocity
+  from never reversing across a seam. Eyeball every leg's final second before chaining
+  (V-A); re-roll the offending clip.
+- **9:16 rejected by a model** → not every schema lists portrait. `higgsfield model get
+  <model>` before batching; for stills fall back to 2:3 + centre-crop (add-on section).
+- **Gauge jumps or runs backwards** → a section is missing its numeric `altitude`, or the
+  values aren't monotone. The HUD lerps between the values you give it (control point at
+  each band's copy peak); it doesn't invent them.
+- **Vertical build looks letterboxed on desktop** → that's the centered column by design —
+  stretching a 9:16 clip full-bleed on a 16:9 screen would crop it to mush. If desktop is
+  a real audience, ship the landscape build too ("Both" at Step 1.4).
 - **`--generate-audio` errors on seedance** → omit it; mute in HTML and `-an` on encode.
 - **Kling rejects your flags** → `kling3_0` has **no `--resolution` param** (don't pass
   one; encode at whatever native res ffprobe reports) and **sound defaults on** — pass
@@ -593,11 +770,14 @@ is the thing most likely to be wrong:
 ## References
 
 - `references/prompts.md` — the intake checklist, style-preamble pattern, and every
-  prompt template (scene still, dive, connector) with fill-in slots.
+  prompt template (scene still, dive, connector) with fill-in slots, plus the vertical
+  journey variants (band still, vertical leg, transit, vertical grammar library).
 - `references/pipeline.md` — copy-paste batch scripts for the whole run (generate →
-  extract frames → connectors → encode → mobile encode), bash-3.2-safe.
+  extract frames → connectors → encode → mobile encode), bash-3.2-safe; §7 is the
+  vertical journey variant (portrait gen, V-A chain loop, phone-tuned encodes).
 - `references/scrub-engine.js` — the portable, config-driven scrub engine (builds DOM +
   injects CSS; blob-seek, lazy load, seam crossfade, copy, route rail, reduced-motion, and
-  phone hardening: mobile encodes, seek-coalescing, iOS priming, safe-area, no-jump resize).
+  phone hardening: mobile encodes, seek-coalescing, iOS priming, safe-area, no-jump resize;
+  `vertical: true` portrait mode with desktop column + altitude/depth gauge HUD).
 - `references/index-template.html` — a minimal standalone page that mounts the engine.
 - `references/knockout.py` — border-connected background knockout for floating scenes.

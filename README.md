@@ -69,11 +69,12 @@ drops into plain HTML, Next.js, Vue, or a Python-served page — nothing assumes
 When invoked, the skill:
 
 1. **Interviews you** — the subject/industry + pitch, a brand kit (import from a URL, hand
-   it over, or have it proposed), art direction, the ordered scenes the camera visits,
-   whether you want the **mobile version** (a second chain rendered natively in 9:16
-   portrait — composed for phones, not a crop of the landscape film), and the **budget** —
-   render tiers and stills source shown with estimated credit costs, approved before
-   anything generates.
+   it over, or have it proposed), art direction, the **format** (desktop landscape, phone
+   vertical — the up/down journey add-on — or both), the ordered scenes the camera visits,
+   whether you want the **mobile version** of a landscape build (a second chain rendered
+   natively in 9:16 portrait — composed for phones, not a crop of the landscape film), and
+   the **budget** — render tiers and stills source shown with estimated credit costs,
+   approved before anything generates.
 2. **Generates the assets** — one still per scene, one "dive-in" camera
    clip per scene, and the **connector** clips that join consecutive scenes, generated
    from the actual rendered frames of their neighbours so every seam is frame-identical.
@@ -81,6 +82,16 @@ When invoked, the skill:
    own 9:16 renders.
 3. **Wires it up** — a config-driven scroll engine that plays the whole chain as one
    flight, serving the portrait clips and posters automatically on phones.
+
+### Vertical journey mode (phone-first add-on)
+
+For mobile audiences there's a **vertical** variant of the whole pipeline: instead of
+flying in and out of scenes, the camera travels **up or down one axis** — launch pad to
+orbit, ocean surface to the abyssal trench — as a portrait **9:16** build made for
+vertical video. Scroll maps to altitude (with a live altimeter/depth-gauge HUD), phones
+get the full-bleed native experience, and desktop presents the same journey as a
+centered vertical column. Pick "Phone vertical (9:16)" — or "Both" — when the skill
+asks about format, or just ask for "a vertical scroll story for phones".
 
 ## What's in the skill
 

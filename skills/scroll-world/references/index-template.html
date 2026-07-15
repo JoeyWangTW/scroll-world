@@ -68,6 +68,17 @@
         // 'assets/vid/conn2-m.mp4', …
       ],
     });
+
+    // VERTICAL JOURNEY MODE (add-on, phone-first 9:16) — same mount, these config deltas:
+    //   vertical: true,              // phones: full-bleed portrait; desktop: centered 9:16 column
+    //   gauge: { unit: 'km' },       // live altitude/depth HUD (gauge.format(v) overrides the text)
+    //   sections[k].altitude: 400,   // per-band values the HUD lerps through (monotone, one unit)
+    //   hint: 'scroll to lift off',  // or 'scroll to dive'
+    //   connectors: [],              // V-A continuous take: the legs ARE the journey
+    // Shipping both formats? Generate both chains and pick a config once at load:
+    //   const phone = matchMedia('(hover: none) and (pointer: coarse)').matches
+    //              || matchMedia('(max-width: 860px)').matches;
+    //   mountScrollWorld(el, phone ? verticalConfig : landscapeConfig);
   </script>
 </body>
 </html>

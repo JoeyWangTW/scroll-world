@@ -27,6 +27,9 @@
        ],
        connectors: [clipUrl, …],          // length = sections.length - 1 (nulls allowed)
        connectorsMobile: [clipUrl, …],    // optional lighter connectors for phones (same length)
+       vertical: true,                    // ADD-ON: 9:16 portrait journey mode (see VERTICAL below)
+       gauge: { unit: 'km' },             // optional altitude/depth HUD — sections carry a numeric
+                                          //   `altitude`; pass gauge.format(v) to override the text
 
    MOBILE (the clipMobile/connectorsMobile variants are the opt-in mobile version;
    the rest of the phone handling below is always on)
@@ -48,6 +51,19 @@
      Nothing here is required — a config with only `clip`/`connectors` still works on
      phones; the mobile variants just make it lighter and smoother.
 
+   VERTICAL JOURNEY MODE (add-on; `vertical: true`)
+     For portrait 9:16 chains where the camera travels UP or DOWN one axis (launch pad →
+     orbit, surface → deep trench) instead of in and out of scenes — see the SKILL's
+     vertical journey add-on. Phones keep the standard full-bleed layout (the portrait
+     clips now fill it natively instead of being centre-cropped); viewports >860px
+     present the whole experience — stage, scrim, copy — as a centered, rounded 9:16
+     column with the atmosphere filling the sides, so the desktop view doubles as a live
+     phone preview. Give each section a numeric `altitude` (one unit journey-wide,
+     monotone) and set `gauge: { unit: 'km' }` for a live altitude/depth readout that
+     lerps between the bands as you scroll (needs ≥2 numeric altitudes; `gauge.format`
+     overrides the number formatting — e.g. render depths as "−1,050"). A continuous
+     vertical take wires `connectors: []`; transit clips go in `connectors` as usual.
+
    THEME (CSS custom properties; set on the container or :root to override)
      --sw-bg         page background (match your scene bg for seamless posters)
      --sw-ink        primary text
@@ -59,6 +75,8 @@
      - clips encoded native-res, crf~20, -g 8, +faststart, no audio (see pipeline.md)
      - connectors' endpoints are the neighbouring dives' ACTUAL frames (see SKILL Step 5)
      - (optional) mobile variants at ~720p, -g 4 for smoother phone scrubbing
+     - vertical mode: portrait 9:16 clips; the master is already phone-tuned at -g 4
+       (pipeline.md §7), so clipMobile is only for an extra low-end/cellular tier
    The engine loads each clip as a Blob (always seekable) and scrubs currentTime; it does
    NOT depend on HTTP byte-range support.
    ========================================================================== */
@@ -77,11 +95,13 @@ function mountScrollWorld(container, config) {
   const DIVE_W = config.diveScroll || 1.3;
   const CONN_W = config.connScroll || 0.9;
   const CROSSFADE = (config.crossfade != null) ? config.crossfade : 0.12;  // seam dissolve width (vh)
+  const VERTICAL = !!config.vertical;    // 9:16 portrait journey add-on (see header)
   const N = SECTIONS.length;
   if (!N) return;
 
   injectCSS();
   container.classList.add('sw-root');
+  if (VERTICAL) container.classList.add('sw-root--v');
 
   // ---- build the interleaved segment chain: dive0, conn0, dive1, … diveN-1 ----
   const SEGMENTS = [];
@@ -133,7 +153,22 @@ function mountScrollWorld(container, config) {
   hint.appendChild(el('i'));
   const track = el('div', 'sw-track');
 
-  [sky, scrollbar, topbar, stage, copylayer, route, hint, track].forEach(n => container.appendChild(n));
+  // Altitude/depth gauge (vertical journeys): a live readout lerped between the
+  // sections' `altitude` values. Built only when configured and ≥2 sections carry one.
+  const gaugeCfg = config.gauge;
+  const ALT_SECTIONS = SECTIONS.filter(s => typeof s.altitude === 'number');
+  let gauge = null, gaugeVal = null, altPts = [];
+  if (gaugeCfg && ALT_SECTIONS.length >= 2) {
+    gauge = el('div', 'sw-gauge');
+    const arrow = el('i');
+    arrow.textContent = ALT_SECTIONS[ALT_SECTIONS.length - 1].altitude >= ALT_SECTIONS[0].altitude ? '▲' : '▼';
+    gaugeVal = el('b');
+    const unit = el('span'); unit.textContent = gaugeCfg.unit || '';
+    [arrow, gaugeVal, unit].forEach(n => gauge.appendChild(n));
+  }
+
+  [sky, scrollbar, topbar, stage, copylayer, route, hint, gauge, track]
+    .filter(Boolean).forEach(n => container.appendChild(n));
 
   // segment scenes
   SEGMENTS.forEach(s => {
@@ -182,10 +217,15 @@ function mountScrollWorld(container, config) {
   function layout() {
     vh = window.innerHeight;
     laidOutW = window.innerWidth;
-    stageX = window.innerWidth > 860 ? 4 : 0;
+    // Vertical mode centres the stage (copy sits inside the column, not beside it),
+    // so the still gets no horizontal bias there.
+    stageX = VERTICAL ? 2 : (window.innerWidth > 860 ? 4 : 0);
     let off = 0;
     SEGMENTS.forEach(s => { s.start = off * vh; off += s.w; s.end = off * vh; });
     totalW = off;
+    // Gauge control points sit at each section's copy peak (mid-band); the readout
+    // lerps between consecutive points, spanning any connector in between.
+    altPts = ALT_SECTIONS.map(s => ({ y: (s._seg.start + s._seg.end) / 2, v: s.altitude }));
     track.style.height = (totalW * vh + vh) + 'px';   // +1vh so the last flight completes
     read();
   }
@@ -263,6 +303,15 @@ function mountScrollWorld(container, config) {
       dots.forEach((d, k) => d.classList.toggle('is-active', k === near));
       nav.querySelectorAll('.sw-nav__item').forEach((n, k) => n.classList.toggle('is-active', k === near));
       container.style.setProperty('--sw-accent', SECTIONS[near].accent || '');
+    }
+    if (gauge && altPts.length) {
+      let a = altPts[altPts.length - 1].v;
+      if (y <= altPts[0].y) a = altPts[0].v;
+      else for (let k = 0; k < altPts.length - 1; k++) {
+        const A = altPts[k], B = altPts[k + 1];
+        if (y >= A.y && y < B.y) { a = A.v + (B.v - A.v) * ((y - A.y) / Math.max(1, B.y - A.y)); break; }
+      }
+      gaugeVal.textContent = gaugeCfg.format ? gaugeCfg.format(a) : Math.round(a).toLocaleString('en-US');
     }
     scrollbarFill.style.transform = `scaleX(${clamp(y / (totalW * vh))})`;
     hint.style.opacity = clamp(1 - y / (0.5 * vh));
@@ -434,6 +483,29 @@ function injectCSS() {
     .sw-btn{padding:15px 26px;}
   }
   @media (prefers-reduced-motion:reduce){ .sw-hint i::after{animation:none;} .sw-pt{display:none;} }
+  /* ---- Vertical journey mode (add-on): portrait 9:16 chain, phone-first ---- */
+  /* Portrait clips are composed for the full frame — no crop bias. */
+  .sw-root--v .sw-scene__video,.sw-root--v .sw-scene__still{object-position:center;}
+  /* A mouse-wheel pictogram is the wrong metaphor for a phone-first build — text only. */
+  .sw-root--v .sw-hint i{display:none;}
+  /* Altitude/depth gauge (config.gauge + per-section altitude values). */
+  .sw-gauge{position:fixed;z-index:45;right:clamp(14px,2.4vw,30px);top:clamp(72px,11vh,124px);display:flex;align-items:baseline;gap:7px;padding:8px 14px;border-radius:999px;background:color-mix(in srgb,#fff 60%,transparent);backdrop-filter:blur(8px);border:1px solid color-mix(in srgb,var(--sw-accent) 18%,transparent);font-family:ui-monospace,Menlo,monospace;color:var(--sw-ink);pointer-events:none;}
+  .sw-gauge i{font-style:normal;font-size:.68rem;color:var(--sw-accent);}
+  .sw-gauge b{font-size:.95rem;font-weight:700;letter-spacing:.04em;font-variant-numeric:tabular-nums;}
+  .sw-gauge span{font-size:.72rem;color:var(--sw-ink-soft);}
+  @media (max-width:860px){ .sw-gauge{top:calc(64px + env(safe-area-inset-top));right:14px;padding:7px 12px;} }
+  @media (min-width:861px){
+    /* Desktop presents the portrait build as a centered 9:16 column — stage, scrim and
+       copy travel together, so the desktop view doubles as a live phone preview. Phones
+       (≤860px) keep the standard full-bleed layout untouched. */
+    .sw-root--v .sw-stage,.sw-root--v .sw-copylayer{top:clamp(16px,3vh,32px);bottom:clamp(16px,3vh,32px);left:50%;right:auto;width:min(94vw,calc((100vh - (2 * clamp(16px,3vh,32px))) * 9 / 16));transform:translateX(-50%);overflow:hidden;border-radius:24px;}
+    .sw-root--v .sw-stage{box-shadow:0 34px 90px color-mix(in srgb,var(--sw-ink) 18%,transparent);}
+    .sw-root--v .sw-copylayer::before{left:0;width:100%;height:56%;top:auto;bottom:0;background:linear-gradient(0deg,var(--sw-bg) 6%,color-mix(in srgb,var(--sw-bg) 72%,transparent) 48%,transparent 100%);}
+    .sw-root--v .sw-copy{left:clamp(20px,6%,44px);right:clamp(20px,6%,44px);top:auto;bottom:clamp(72px,10vh,120px);transform:none;width:auto;}
+    .sw-root--v .sw-copy__title{font-size:clamp(1.7rem,2.4vw,2.5rem);}
+    .sw-root--v .sw-copy__body{font-size:1rem;max-width:none;}
+    .sw-root--v .sw-hint{bottom:calc(clamp(16px,3vh,32px) + 14px);}
+  }
   `;
   // Wrap in a cascade layer so the page's own theme tokens (unlayered
   // :root / .sw-root { --sw-bg / --sw-ink / --sw-accent … }) always win over
